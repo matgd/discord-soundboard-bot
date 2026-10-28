@@ -20,7 +20,7 @@ Discord Soundboard Bot is a personal Discord bot built with Node.js and discord.
 
 - Commands live in separate modules, while shared helpers handle sound lookup, autocomplete, and button layouts.
 - Voice history is stored locally in SQLite, while a small JSON file holds user favourites. This keeps the bot independent of a hosted database.
-- Active voice sessions are saved and recovered after a restart. Completed sessions are kept only when another person was present in the channel, and old entries are pruned after a year.
+- Active voice sessions are saved and recovered after a restart. Completed sessions are kept only when another person was present in the channel.
 - A day starts at 4 AM for attendance statistics, so late-night conversations are counted together.
 - Jest tests cover session recovery, date calculations, localization, and selected command behaviour. Credentials, runtime data, and personal sound files stay outside version control.
 

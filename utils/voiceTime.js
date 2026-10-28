@@ -127,7 +127,8 @@ function handleVoiceLeave(guildId, userId) {
     if (!hadCompanion(guildId, userId, session.channelId, session.joinedAt, leftAt)) return;
 
     insertSession(guildId, userId, session.channelId, session.joinedAt, duration);
-    pruneOldEntries();
+    // No need to prune, .db file is very small after 6 months (20KB)
+    // pruneOldEntries();
 }
 
 /**
@@ -195,7 +196,8 @@ function recoverActiveSessions(client) {
                 insertSession(s.guildId, s.userId, s.channelId, s.joinedAt, s.leftAt - s.joinedAt);
             }
         }
-        pruneOldEntries();
+        // No need to prune, .db file is very small after 6 months (20KB)
+        // pruneOldEntries();
     }
 
     saveActiveSessions();
@@ -336,7 +338,8 @@ function flushActiveSessions() {
         }
     });
     insertMany();
-    pruneOldEntries();
+    // No need to prune, .db file is very small after 6 months (20KB)
+    // pruneOldEntries();
     activeSessions.clear();
     saveActiveSessions();
 }
