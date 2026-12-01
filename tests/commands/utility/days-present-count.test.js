@@ -61,46 +61,21 @@ describe("buildCalendarGrid", () => {
 });
 
 describe("buildMonthBreakdown", () => {
-    function makePeriodDays(dayStrs) {
-        return dayStrs.map((dateStr) => {
-            const parsed = new Date(dateStr);
-            return {
-                dateStr,
-                dayOfWeek: parsed.getUTCDay(),
-                dayOfMonth: parsed.getUTCDate(),
-            };
-        });
-    }
+    it("groups days by month in chronological order", () => {
+        const dayDates = ["2026-10-08", "2026-11-20", "2026-11-21"];
+        const result = buildMonthBreakdown(dayDates, t);
 
-    it("renders one strip per month with length matching days in range", () => {
-        // period of 4 days: 2026-11-30 .. 2026-12-03
-        const periodDays = makePeriodDays(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]);
-        const dayDates = ["2026-11-30", "2026-12-03"];
-        const result = buildMonthBreakdown(dayDates, periodDays, t);
-
-        expect(result).toBe(
-            "Listopad: `30`\n" +
-            "Grudzień: `         3`",
-        );
+        expect(result).toBe("Październik: 8\nListopad: 20, 21");
     });
 
-    it("shows all day numbers when present every day in a month", () => {
-        const periodDays = makePeriodDays(["2026-12-01", "2026-12-02", "2026-12-03"]);
-        const dayDates = periodDays.map((d) => d.dateStr);
-        const result = buildMonthBreakdown(dayDates, periodDays, t);
+    it("handles single month with multiple days", () => {
+        const result = buildMonthBreakdown(["2026-12-01", "2026-12-24"], t);
 
-        expect(result).toBe("Grudzień: ` 1   2   3`");
+        expect(result).toBe("Grudzień: 1, 24");
     });
 
-    it("skips months without any days in range", () => {
-        const periodDays = makePeriodDays(["2026-12-02", "2026-12-03"]);
-        const result = buildMonthBreakdown(["2026-12-03"], periodDays, t);
-
-        expect(result).toBe("Grudzień: `     3`");
-    });
-
-    it("returns empty string for no days in range", () => {
-        expect(buildMonthBreakdown([], [], t)).toBe("");
+    it("returns empty string for no days", () => {
+        expect(buildMonthBreakdown([], t)).toBe("");
     });
 });
 

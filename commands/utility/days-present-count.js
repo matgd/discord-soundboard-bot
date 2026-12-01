@@ -6,6 +6,7 @@ const strings = require("../../localization/strings");
 const MIN_DAYS = 1;
 const MAX_DAYS = 366;
 const DEFAULT_DAYS = 28;
+const EMBED_DESCRIPTION_LIMIT = 4096;
 
 function getLastNDays(n) {
     const shiftedNow = new Date(Date.now() - DAY_SHIFT_MS);
@@ -35,16 +36,15 @@ function buildCalendarGrid(allDays, dayDates, t) {
     return `\`${header}\`\n${rows.join("\n")}`;
 }
 
-function buildMonthBreakdown(dayDates, allDays, t) {
-    const dateSet = new Set(dayDates);
+function buildMonthBreakdown(dayDates, t) {
     const byMonth = new Map();
-    for (const day of allDays) {
-        const monthKey = day.dateStr.slice(0, 7);
+    for (const dateStr of dayDates) {
+        const monthKey = dateStr.slice(0, 7);
         if (!byMonth.has(monthKey)) byMonth.set(monthKey, []);
-        byMonth.get(monthKey).push(dateSet.has(day.dateStr) ? String(day.dayOfMonth).padStart(2) : "  ");
+        byMonth.get(monthKey).push(String(Number(dateStr.slice(8, 10))));
     }
     return [...byMonth.entries()]
-        .map(([monthKey, cells]) => `${t.MONTH[Number(monthKey.slice(5, 7)) - 1]}: \`${cells.join("  ")}\``)
+        .map(([monthKey, dayNums]) => `${t.MONTH[Number(monthKey.slice(5, 7)) - 1]}: ${dayNums.join(", ")}`)
         .join("\n");
 }
 
@@ -87,23 +87,37 @@ module.exports = {
         const sorted = [...leaderboard.entries()].sort((a, b) => b[1].length - a[1].length);
 
         const showCalendar = days % 7 === 0 && days <= 56;
-        const periodDays = getLastNDays(days);
+        const periodDays = showCalendar ? getLastNDays(days) : [];
 
-        const lines = [];
-        for (let i = 0; i < sorted.length; i++) {
-            const [userId, dayDates] = sorted[i];
-            let line = `${getRankMedal(i)} <@${userId}> — **${dayDates.length}**`;
-            if (showCalendar) {
-                line += `\n${buildCalendarGrid(periodDays, dayDates, t)}`;
-            } else if (dayDates.length > 0) {
-                line += `\n${buildMonthBreakdown(dayDates, periodDays, t)}`;
+        const buildLines = (withListing) => {
+            const lines = [];
+            for (let i = 0; i < sorted.length; i++) {
+                const [userId, dayDates] = sorted[i];
+                let line = `${getRankMedal(i)} <@${userId}> — **${dayDates.length}**`;
+                if (withListing) {
+                    if (showCalendar) {
+                        line += `\n${buildCalendarGrid(periodDays, dayDates, t)}`;
+                    } else if (dayDates.length > 0) {
+                        line += `\n${buildMonthBreakdown(dayDates, t)}`;
+                    }
+                }
+                lines.push(line);
             }
-            lines.push(line);
-        }
+            if (!withListing) {
+                lines.push(`*${t.DAYS_PRESENT_LISTING_SKIPPED}*`);
+            }
+            return lines.join("\n");
+        };
+
+        // Leave headroom for the skipped-listing note and safety margin
+        const description =
+            buildLines(true).length <= EMBED_DESCRIPTION_LIMIT - 100
+                ? buildLines(true)
+                : buildLines(false);
 
         const embed = new EmbedBuilder()
             .setTitle(strings.interpolate(t.DAYS_PRESENT_TITLE, { days }))
-            .setDescription(lines.join("\n"))
+            .setDescription(description)
             .setColor(0x5865f2)
             .setTimestamp();
 
