@@ -1,12 +1,14 @@
 const { describe, it, expect, beforeEach } = require('@jest/globals');
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const refreshSoundIdsCommand = require('../../../commands/utility/refresh-sound-ids');
-const { loadSoundIds } = require('../../../utils');
+const { loadSoundIds, getRecentSounds, formatTimestamp } = require('../../../utils');
 const { en, pl, interpolate } = require("../../../localization/strings");
 
 // Mock only the utils dependency
 jest.mock('../../../utils', () => ({
-  loadSoundIds: jest.fn()
+  loadSoundIds: jest.fn(),
+  getRecentSounds: jest.fn(),
+  formatTimestamp: jest.fn((date) => `TS(${date.getTime()})`),
 }));
 
 describe('refresh-sound-ids command', () => {
@@ -30,6 +32,9 @@ describe('refresh-sound-ids command', () => {
       sounds: new Map([['sound1', 'path1'], ['sound2', 'path2']]),
       soundsIds: ['sound1', 'sound2']
     });
+
+    // Default mock implementation for getRecentSounds
+    getRecentSounds.mockReturnValue([]);
   });
 
   it('should have the correct command structure', () => {
@@ -60,9 +65,49 @@ describe('refresh-sound-ids command', () => {
     expect(mockInteraction.client.sounds).toBe(mockSounds);
     expect(mockInteraction.client.soundsIds).toBe(mockSoundIds);
     
-    // Check that the reply was sent with the correct message
+    // Check that the reply was sent with the correct message (no recent sounds)
     expect(mockInteraction.reply).toHaveBeenCalledWith({
       content: interpolate(pl.SOUND_IDS_REFRESHED_LOADED_N_SOUNDS, { n: mockSoundIds.length }),
+      flags: [MessageFlags.Ephemeral, MessageFlags.SuppressNotifications]
+    });
+  });
+
+  it('should list the latest sounds with timestamps as bullet points', async () => {
+    const mockSounds = new Map([['sound1', 'path1'], ['sound2', 'path2']]);
+    const mockSoundIds = ['sound1', 'sound2'];
+    loadSoundIds.mockReturnValue({ sounds: mockSounds, soundsIds: mockSoundIds });
+
+    const recentSounds = [
+      { id: 'newest', mtime: new Date('2026-11-30T14:35:00') },
+      { id: 'older', mtime: new Date('2026-11-29T10:00:00') },
+    ];
+    getRecentSounds.mockReturnValue(recentSounds);
+
+    await refreshSoundIdsCommand.execute(mockInteraction);
+
+    expect(getRecentSounds).toHaveBeenCalledWith(10);
+
+    const expectedContent =
+      interpolate(pl.SOUND_IDS_REFRESHED_LOADED_N_SOUNDS, { n: mockSoundIds.length }) +
+      '\n\n' +
+      interpolate(pl.LATEST_SOUNDS, { n: recentSounds.length }) +
+      `\n- TS(${recentSounds[0].mtime.getTime()}) - newest` +
+      `\n- TS(${recentSounds[1].mtime.getTime()}) - older`;
+
+    expect(mockInteraction.reply).toHaveBeenCalledWith({
+      content: expectedContent,
+      flags: [MessageFlags.Ephemeral, MessageFlags.SuppressNotifications]
+    });
+  });
+
+  it('should not append the latest sounds section when there are no sounds', async () => {
+    getRecentSounds.mockReturnValue([]);
+    loadSoundIds.mockReturnValue({ sounds: new Map(), soundsIds: [] });
+
+    await refreshSoundIdsCommand.execute(mockInteraction);
+
+    expect(mockInteraction.reply).toHaveBeenCalledWith({
+      content: interpolate(pl.SOUND_IDS_REFRESHED_LOADED_N_SOUNDS, { n: 0 }),
       flags: [MessageFlags.Ephemeral, MessageFlags.SuppressNotifications]
     });
   });

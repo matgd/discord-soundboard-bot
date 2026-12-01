@@ -1,8 +1,9 @@
 const { SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { loadSoundIds } = require('../../utils');
+const { loadSoundIds, getRecentSounds, formatTimestamp } = require('../../utils');
 const { en, pl, interpolate } = require("../../localization/strings");
 
 const CMD_NAME = 'refresh-sound-ids';
+const LATEST_SOUNDS_COUNT = 10;
 
 module.exports = {
     cooldown: 60,
@@ -18,9 +19,18 @@ module.exports = {
             // Update the client's sound data
             interaction.client.sounds = sounds;
             interaction.client.soundsIds = soundsIds;
-            
+
+            const recentSounds = getRecentSounds(LATEST_SOUNDS_COUNT);
+            let content = interpolate(pl.SOUND_IDS_REFRESHED_LOADED_N_SOUNDS, { n: soundsIds.length });
+            if (recentSounds.length > 0) {
+                content += `\n\n${interpolate(pl.LATEST_SOUNDS, { n: recentSounds.length })}`;
+                for (const sound of recentSounds) {
+                    content += `\n- ${formatTimestamp(sound.mtime)} - ${sound.id}`;
+                }
+            }
+
             await interaction.reply({ 
-                content: interpolate(pl.SOUND_IDS_REFRESHED_LOADED_N_SOUNDS, { n: soundsIds.length }), 
+                content, 
                 flags: [MessageFlags.Ephemeral, MessageFlags.SuppressNotifications]
             });
         } catch (error) {

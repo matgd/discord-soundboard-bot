@@ -38,6 +38,40 @@ function replacePolishChars(str) {
 }
 
 /**
+ * Returns the most recently modified sound files, newest first.
+ *
+ * Reads files from disk on every call instead of using a cache — acceptable
+ * because it is used by commands with a cooldown (e.g. 60s), so the I/O cost
+ * is negligible and the data is always fresh.
+ *
+ * @param {number} limit - Maximum number of sounds to return.
+ * @returns {{ id: string, mtime: Date }[]} Sounds sorted by modification time, newest first.
+ */
+function getRecentSounds(limit) {
+    const soundsPath = path.join(__dirname, "sounds");
+    const soundFiles = fs.readdirSync(soundsPath).filter((file) => file.endsWith(".mp3"));
+    const recentSounds = soundFiles.map((file) => {
+        const filePath = path.join(soundsPath, file);
+        return {
+            id: basenameToId(path.basename(filePath, ".mp3")),
+            mtime: fs.statSync(filePath).mtime,
+        };
+    });
+    recentSounds.sort((a, b) => b.mtime - a.mtime);
+    return recentSounds.slice(0, limit);
+}
+
+/**
+ * Formats a timestamp as "DD.MM.YYYY HH:mm" (24-hour clock).
+ * @param {Date} date - The date to format.
+ * @returns {string} The formatted timestamp.
+ */
+function formatTimestamp(date) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
  * Converts a file basename to a normalized ID by replacing Polish characters, removing non-alphanumeric characters, and lowercasing.
  * @param {string} basename - The file basename to convert.
  * @returns {string} The normalized ID.
@@ -213,4 +247,6 @@ module.exports = {
     ensureDataStoreExists,
     loadCommands,
     loadSoundIds,
+    getRecentSounds,
+    formatTimestamp,
 };
