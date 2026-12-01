@@ -3,15 +3,9 @@ const { getDaysPresentLeaderboard, DAY_SHIFT_MS } = require("../../utils/voiceTi
 const { getRankMedal } = require("../../utils/utils");
 const strings = require("../../localization/strings");
 
-const PERIOD_CHOICES = [
-    { name: "Last 7 days", name_localizations: { pl: "Ostatnie 7 dni" }, value: 7 },
-    { name: "Last 14 days", name_localizations: { pl: "Ostatnie 14 dni" }, value: 14 },
-    { name: "Last 28 days", name_localizations: { pl: "Ostatnie 28 dni" }, value: 28 },
-    { name: "Last 60 days", name_localizations: { pl: "Ostatnie 60 dni" }, value: 60 },
-    { name: "Last 90 days", name_localizations: { pl: "Ostatnie 90 dni" }, value: 90 },
-    { name: "Last 180 days", name_localizations: { pl: "Ostatnie 180 dni" }, value: 180 },
-    { name: "Last 365 days", name_localizations: { pl: "Ostatnie 365 dni" }, value: 365 },
-];
+const MIN_DAYS = 1;
+const MAX_DAYS = 366;
+const DEFAULT_DAYS = 28;
 
 function getLastNDays(n) {
     const shiftedNow = new Date(Date.now() - DAY_SHIFT_MS);
@@ -27,28 +21,30 @@ function getLastNDays(n) {
     return days;
 }
 
-function getLastSevenDays() {
-    return getLastNDays(7);
-}
-
-function buildWeekTicksRow(weekDays, dayDates, t) {
+function buildWeekTicksRows(weekDays, dayDates, t) {
     const dateSet = new Set(dayDates);
-    const header = weekDays.map((d) => t.DAY_SHORT[d.dayOfWeek].padStart(2)).join("  ");
-    const ticks = weekDays.map((d) => (dateSet.has(d.dateStr) ? " ■" : "  ")).join("  ");
-    return `\`${header}\`\n\`${ticks}\``;
-}
-
-function buildMonthGrid(allDays, dayDates, t) {
-    const dateSet = new Set(dayDates);
-    const weeks = [];
-    for (let i = 0; i < allDays.length; i += 7) {
-        weeks.push(allDays.slice(i, i + 7));
+    const header = weekDays.slice(0, 7).map((d) => t.DAY_SHORT[d.dayOfWeek].padStart(2)).join("  ");
+    const rows = [];
+    for (let i = 0; i < weekDays.length; i += 7) {
+        const ticks = weekDays
+            .slice(i, i + 7)
+            .map((d) => (dateSet.has(d.dateStr) ? " ■" : "  "))
+            .join("  ");
+        rows.push(`\`${ticks}\``);
     }
-    const header = weeks[0].map((d) => t.DAY_SHORT[d.dayOfWeek].padStart(2)).join("  ");
-    const rows = weeks.map((week) =>
-        week.map((d) => (dateSet.has(d.dateStr) ? String(d.dayOfMonth).padStart(2) : "  ")).join("  "),
-    );
-    return `\`${header}\`\n${rows.map((r) => `\`${r}\``).join("\n")}`;
+    return `\`${header}\`\n${rows.join("\n")}`;
+}
+
+function buildMonthBreakdown(dayDates, t) {
+    const byMonth = new Map();
+    for (const dateStr of dayDates) {
+        const monthKey = dateStr.slice(0, 7);
+        if (!byMonth.has(monthKey)) byMonth.set(monthKey, []);
+        byMonth.get(monthKey).push(String(Number(dateStr.slice(8, 10))));
+    }
+    return [...byMonth.entries()]
+        .map(([monthKey, dayNums]) => `${t.MONTH[Number(monthKey.slice(5, 7)) - 1]}: ${dayNums.join(", ")}`)
+        .join("\n");
 }
 
 module.exports = {
@@ -62,12 +58,20 @@ module.exports = {
                 .setDescription(strings.en.DAYS_PRESENT_PERIOD_DESCRIPTION)
                 .setDescriptionLocalizations({ pl: strings.pl.DAYS_PRESENT_PERIOD_DESCRIPTION })
                 .setRequired(false)
-                .addChoices(...PERIOD_CHOICES),
+                .setMinValue(MIN_DAYS)
+                .setMaxValue(MAX_DAYS),
         ),
     async execute(interaction) {
-        const days = interaction.options.getInteger("period") || 7;
+        const days = interaction.options.getInteger("period") || DEFAULT_DAYS;
         const lang = interaction.locale?.startsWith("pl") ? "pl" : "en";
         const t = strings[lang];
+
+        if (days < MIN_DAYS || days > MAX_DAYS) {
+            return interaction.reply({
+                content: strings.interpolate(t.DAYS_PRESENT_INVALID_RANGE, { min: MIN_DAYS, max: MAX_DAYS }),
+                flags: [MessageFlags.Ephemeral],
+            });
+        }
 
         const leaderboard = getDaysPresentLeaderboard(interaction.guildId, days);
 
@@ -81,19 +85,17 @@ module.exports = {
         // Sort by day count descending
         const sorted = [...leaderboard.entries()].sort((a, b) => b[1].length - a[1].length);
 
-        const showWeek = days <= 7;
-        const showMonth = days === 14 || days === 28;
-        const weekDays = showWeek ? getLastSevenDays() : [];
-        const monthDays = showMonth ? getLastNDays(days) : [];
+        const showCalendar = days % 7 === 0 && days <= 56;
+        const calendarDays = showCalendar ? getLastNDays(days) : [];
 
         const lines = [];
         for (let i = 0; i < sorted.length; i++) {
             const [userId, dayDates] = sorted[i];
             let line = `${getRankMedal(i)} <@${userId}> — ${dayDates.length}`;
-            if (showWeek) {
-                line += `\n${buildWeekTicksRow(weekDays, dayDates, t)}`;
-            } else if (showMonth) {
-                line += `\n${buildMonthGrid(monthDays, dayDates, t)}`;
+            if (showCalendar) {
+                line += `\n${buildWeekTicksRows(calendarDays, dayDates, t)}`;
+            } else if (dayDates.length > 0) {
+                line += `\n${buildMonthBreakdown(dayDates, t)}`;
             }
             lines.push(line);
         }
@@ -109,8 +111,7 @@ module.exports = {
             flags: [MessageFlags.Ephemeral],
         });
     },
-    buildWeekTicksRow,
-    buildMonthGrid,
+    buildWeekTicksRows,
+    buildMonthBreakdown,
     getLastNDays,
-    getLastSevenDays,
 };
