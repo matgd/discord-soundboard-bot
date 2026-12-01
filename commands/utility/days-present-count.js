@@ -21,29 +21,30 @@ function getLastNDays(n) {
     return days;
 }
 
-function buildWeekTicksRows(weekDays, dayDates, t) {
+function buildCalendarGrid(allDays, dayDates, t) {
     const dateSet = new Set(dayDates);
-    const header = weekDays.slice(0, 7).map((d) => t.DAY_SHORT[d.dayOfWeek].padStart(2)).join("  ");
+    const header = allDays.slice(0, 7).map((d) => t.DAY_SHORT[d.dayOfWeek].padStart(2)).join("  ");
     const rows = [];
-    for (let i = 0; i < weekDays.length; i += 7) {
-        const ticks = weekDays
+    for (let i = 0; i < allDays.length; i += 7) {
+        const cells = allDays
             .slice(i, i + 7)
-            .map((d) => (dateSet.has(d.dateStr) ? " ■" : "  "))
+            .map((d) => (dateSet.has(d.dateStr) ? String(d.dayOfMonth).padStart(2) : "  "))
             .join("  ");
-        rows.push(`\`${ticks}\``);
+        rows.push(`\`${cells}\``);
     }
     return `\`${header}\`\n${rows.join("\n")}`;
 }
 
-function buildMonthBreakdown(dayDates, t) {
+function buildMonthBreakdown(dayDates, allDays, t) {
+    const dateSet = new Set(dayDates);
     const byMonth = new Map();
-    for (const dateStr of dayDates) {
-        const monthKey = dateStr.slice(0, 7);
+    for (const day of allDays) {
+        const monthKey = day.dateStr.slice(0, 7);
         if (!byMonth.has(monthKey)) byMonth.set(monthKey, []);
-        byMonth.get(monthKey).push(String(Number(dateStr.slice(8, 10))));
+        byMonth.get(monthKey).push(dateSet.has(day.dateStr) ? String(day.dayOfMonth).padStart(2) : "  ");
     }
     return [...byMonth.entries()]
-        .map(([monthKey, dayNums]) => `${t.MONTH[Number(monthKey.slice(5, 7)) - 1]}: ${dayNums.join(", ")}`)
+        .map(([monthKey, cells]) => `${t.MONTH[Number(monthKey.slice(5, 7)) - 1]}: \`${cells.join("  ")}\``)
         .join("\n");
 }
 
@@ -86,16 +87,16 @@ module.exports = {
         const sorted = [...leaderboard.entries()].sort((a, b) => b[1].length - a[1].length);
 
         const showCalendar = days % 7 === 0 && days <= 56;
-        const calendarDays = showCalendar ? getLastNDays(days) : [];
+        const periodDays = getLastNDays(days);
 
         const lines = [];
         for (let i = 0; i < sorted.length; i++) {
             const [userId, dayDates] = sorted[i];
-            let line = `${getRankMedal(i)} <@${userId}> — ${dayDates.length}`;
+            let line = `${getRankMedal(i)} <@${userId}> — **${dayDates.length}**`;
             if (showCalendar) {
-                line += `\n${buildWeekTicksRows(calendarDays, dayDates, t)}`;
+                line += `\n${buildCalendarGrid(periodDays, dayDates, t)}`;
             } else if (dayDates.length > 0) {
-                line += `\n${buildMonthBreakdown(dayDates, t)}`;
+                line += `\n${buildMonthBreakdown(dayDates, periodDays, t)}`;
             }
             lines.push(line);
         }
@@ -111,7 +112,7 @@ module.exports = {
             flags: [MessageFlags.Ephemeral],
         });
     },
-    buildWeekTicksRows,
+    buildCalendarGrid,
     buildMonthBreakdown,
     getLastNDays,
 };
