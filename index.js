@@ -3,9 +3,12 @@ const { token } = require("./config.json");
 const { disconnectBotFromVoiceChannel, humanCountInVoiceChannel, ensureDataStoreExists, loadCommands, loadSoundIds } = require("./utils");
 const { ActivityType } = require("discord.js");
 const { ensureVoiceTimeFileExists, handleVoiceJoin, handleVoiceLeave, recoverActiveSessions, flushActiveSessions, closeDb } = require("./utils/voiceTime");
+const { ensureAnniversariesFileExists, checkAndNotifyAnniversaries } = require("./utils/anniversaries");
+const { scheduleDailyTask } = require("./utils/scheduler");
 
 ensureDataStoreExists();
 ensureVoiceTimeFileExists();
+ensureAnniversariesFileExists();
 
 const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates],
@@ -31,6 +34,11 @@ client.once(Events.ClientReady, (readyClient) => {
         type: ActivityType.Listening,
     });
     recoverActiveSessions(readyClient);
+    scheduleDailyTask(readyClient, {
+        key: "anniversaries",
+        hour: 9,
+        run: (client, { day }) => checkAndNotifyAnniversaries(client, day),
+    });
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
