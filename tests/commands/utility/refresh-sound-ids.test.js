@@ -1,5 +1,5 @@
 const { describe, it, expect, beforeEach } = require('@jest/globals');
-const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const refreshSoundIdsCommand = require('../../../commands/utility/refresh-sound-ids');
 const { loadSoundIds, getRecentSounds, formatTimestamp } = require('../../../utils');
 const { en, pl, interpolate } = require("../../../localization/strings");
@@ -45,6 +45,12 @@ describe('refresh-sound-ids command', () => {
       pl: pl.REFRESH_SOUND_IDS
     });
     expect(refreshSoundIdsCommand.cooldown).toBe(60);
+  });
+
+  it('should be restricted to administrators', () => {
+    expect(refreshSoundIdsCommand.data.default_member_permissions).toBe(
+      String(PermissionFlagsBits.Administrator)
+    );
   });
 
   it('should successfully refresh sound IDs', async () => {

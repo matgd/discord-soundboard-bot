@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { loadSoundIds, getRecentSounds, formatTimestamp } = require('../../utils');
 const { en, pl, interpolate } = require("../../localization/strings");
 
@@ -12,7 +12,8 @@ module.exports = {
         .setDescription(en.REFRESH_SOUND_IDS)
         .setDescriptionLocalizations({
             pl: pl.REFRESH_SOUND_IDS,
-        }),
+        })
+        .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     async execute(interaction) {
         try {
             const { sounds, soundsIds } = loadSoundIds();
