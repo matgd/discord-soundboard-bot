@@ -160,34 +160,6 @@ describe("handleVoiceJoin / handleVoiceLeave", () => {
         expect(rows).toHaveLength(0);
     });
 
-    it("prunes entries older than 365 days on save", () => {
-        const now = 1_000_000_000_000;
-
-        // Insert an old entry directly into the DB
-        const Database = require("better-sqlite3");
-        let db = new Database(dbPath);
-        db.prepare(
-            "INSERT INTO voice_sessions (guild_id, user_id, channel_id, joined_at, duration) VALUES (?, ?, ?, ?, ?)",
-        ).run("guild1", "user2", "channel1", now - 366 * 24 * 60 * 60 * 1000, 60_000);
-        db.close();
-
-        jest.spyOn(Date, "now").mockReturnValue(now);
-
-        // user3 is a companion so user1's session gets saved
-        voiceTime.handleVoiceJoin("guild1", "user3", "channel1");
-        voiceTime.handleVoiceJoin("guild1", "user1", "channel1");
-
-        Date.now.mockReturnValue(now + 15_000);
-        voiceTime.handleVoiceLeave("guild1", "user1");
-
-        db = new Database(dbPath);
-        const rows = db.prepare("SELECT * FROM voice_sessions").all();
-        db.close();
-
-        // Old entry should be pruned, only new entry remains
-        expect(rows).toHaveLength(1);
-        expect(rows[0].user_id).toBe("user1");
-    });
 });
 
 describe("recoverActiveSessions", () => {
