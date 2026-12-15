@@ -4,14 +4,15 @@ const { en, pl, interpolate } = require("../../localization/strings");
 
 const CMD_NAME = 'refresh-sound-ids';
 const LATEST_SOUNDS_COUNT = 10;
+const ADMIN_PREFIX = '[ADMIN] ';
 
 module.exports = {
     cooldown: 60,
     data: new SlashCommandBuilder()
         .setName(CMD_NAME)
-        .setDescription(en.REFRESH_SOUND_IDS)
+        .setDescription(`${ADMIN_PREFIX}${en.REFRESH_SOUND_IDS}`)
         .setDescriptionLocalizations({
-            pl: pl.REFRESH_SOUND_IDS,
+            pl: `${ADMIN_PREFIX}${pl.REFRESH_SOUND_IDS}`,
         })
         .setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
     async execute(interaction) {

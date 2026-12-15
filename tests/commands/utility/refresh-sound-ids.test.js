@@ -40,9 +40,9 @@ describe('refresh-sound-ids command', () => {
   it('should have the correct command structure', () => {
     expect(refreshSoundIdsCommand.data).toBeInstanceOf(SlashCommandBuilder);
     expect(refreshSoundIdsCommand.data.name).toBe('refresh-sound-ids');
-    expect(refreshSoundIdsCommand.data.description).toBe(en.REFRESH_SOUND_IDS);
+    expect(refreshSoundIdsCommand.data.description).toBe(`[ADMIN] ${en.REFRESH_SOUND_IDS}`);
     expect(refreshSoundIdsCommand.data.description_localizations).toEqual({
-      pl: pl.REFRESH_SOUND_IDS
+      pl: `[ADMIN] ${pl.REFRESH_SOUND_IDS}`
     });
     expect(refreshSoundIdsCommand.cooldown).toBe(60);
   });
