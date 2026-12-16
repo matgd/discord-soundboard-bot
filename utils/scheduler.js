@@ -168,6 +168,7 @@ function scheduleDailyTask(client, options) {
 
 module.exports = {
     STATE_PATH,
+    DEFAULT_TIME_ZONE,
     ensureSchedulerStateExists,
     loadState,
     saveState,

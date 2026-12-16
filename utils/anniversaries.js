@@ -1,11 +1,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { EmbedBuilder } = require("discord.js");
 const { pl, interpolate } = require("../localization/strings");
 
 const ANNIVERSARIES_PATH = path.join(
     __dirname,
     "../dataStore/anniversaries.json",
 );
+const EMBED_COLOR = 0xf1c40f;
+const DEFAULT_EMOJI = "🎉";
+const PLANNED_EMOJI = "📅";
 
 /**
  * Ensures the anniversaries file exists, creating it if needed.
@@ -19,7 +23,7 @@ function ensureAnniversariesFileExists(filePath = ANNIVERSARIES_PATH) {
 
 /**
  * Loads anniversaries data from disk.
- * Shape: { "<guildId>": { "channelId": string|null, "entries": [{ date, description }] } }
+ * Shape: { "<guildId>": { "channelId": string|null, "entries": [{ date, description, emoji }] } }
  * @param {string} [filePath=ANNIVERSARIES_PATH]
  * @returns {Object}
  */
@@ -41,7 +45,7 @@ function saveAnniversaries(data, filePath = ANNIVERSARIES_PATH) {
  * Returns a guild's data, defaulting to an empty structure.
  * @param {Object} data
  * @param {string} guildId
- * @returns {{ channelId: string|null, entries: { date: string, description: string }[] }}
+ * @returns {{ channelId: string|null, entries: { date: string, description: string, emoji: string }[] }}
  */
 function getGuildData(data, guildId) {
     return data[guildId] ?? { channelId: null, entries: [] };
@@ -66,10 +70,31 @@ function isValidAnniversaryDate(dateStr) {
 }
 
 /**
+ * Validates that a string is a single emoji or a custom emoji mention (e.g. "<:name:123>").
+ * @param {string} str
+ * @returns {boolean}
+ */
+function isValidEmoji(str) {
+    if (typeof str !== "string" || str.length === 0) {
+        return false;
+    }
+    if (/^<(a)?:[a-zA-Z0-9_]+:\d+>$/.test(str)) {
+        return true;
+    }
+    const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+    const graphemes = Array.from(
+        segmenter.segment(str),
+        (segment) => segment.segment,
+    );
+    return graphemes.length === 1 && /\p{Extended_Pictographic}/u.test(str);
+}
+
+/**
  * Adds an anniversary for a guild. Rejects exact duplicates (date + description).
  * @param {string} guildId
  * @param {string} date "YYYY-MM-DD"
  * @param {string} description
+ * @param {string} [emoji=DEFAULT_EMOJI]
  * @param {string} [filePath=ANNIVERSARIES_PATH]
  * @returns {boolean} True if added, false if it already existed.
  */
@@ -77,6 +102,7 @@ function addAnniversary(
     guildId,
     date,
     description,
+    emoji = DEFAULT_EMOJI,
     filePath = ANNIVERSARIES_PATH,
 ) {
     const data = loadAnniversaries(filePath);
@@ -87,7 +113,7 @@ function addAnniversary(
     if (exists) {
         return false;
     }
-    guildData.entries.push({ date, description });
+    guildData.entries.push({ date, description, emoji });
     data[guildId] = guildData;
     saveAnniversaries(data, filePath);
     return true;
@@ -123,7 +149,7 @@ function removeAnniversary(
  * Lists all anniversaries saved for a guild.
  * @param {string} guildId
  * @param {string} [filePath=ANNIVERSARIES_PATH]
- * @returns {{ date: string, description: string }[]}
+ * @returns {{ date: string, description: string, emoji: string }[]}
  */
 function listAnniversaries(guildId, filePath = ANNIVERSARIES_PATH) {
     return getGuildData(loadAnniversaries(filePath), guildId).entries;
@@ -158,23 +184,100 @@ function getTodaysAnniversaries(entries, day) {
 }
 
 /**
- * Formats the daily notification message for matching anniversaries.
- * @param {{ date: string, description: string }[]} entries
- * @param {string} day "YYYY-MM-DD"
+ * Formats a "YYYY-MM-DD" date in words using Polish month names, e.g. "15 grudnia 2001".
+ * @param {string} dateStr
  * @returns {string}
  */
-function buildAnniversaryMessage(entries, day) {
+function formatDateInWords(dateStr) {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    return `${day} ${pl.MONTH_IN_DATE[month - 1]} ${year}`;
+}
+
+/**
+ * Returns the year in which an anniversary next occurs, relative to the given day.
+ * An entry whose month-day equals today's occurs today (same year).
+ * @param {string} dateStr "YYYY-MM-DD"
+ * @param {string} dayStr "YYYY-MM-DD" (today)
+ * @returns {number}
+ */
+function nextOccurrenceYear(dateStr, dayStr) {
+    return (
+        Number(dayStr.slice(0, 4)) +
+        (dateStr.slice(5) < dayStr.slice(5) ? 1 : 0)
+    );
+}
+
+/**
+ * Formats a single anniversary entry as it appears on the day it fires.
+ * Same-year entries are shown as planned for that day instead of an ordinal.
+ * @param {{ date: string, description: string, emoji?: string }} entry
+ * @param {string} dayStr "YYYY-MM-DD" of the occurrence
+ * @returns {string}
+ */
+function buildAnniversaryEntryLine(entry, dayStr) {
+    const years = Number(dayStr.slice(0, 4)) - Number(entry.date.slice(0, 4));
+    if (years <= 0) {
+        return `${PLANNED_EMOJI} **${entry.description}** — ${pl.ANNIVERSARY_PLANNED_TODAY}`;
+    }
+    const emoji = entry.emoji ?? DEFAULT_EMOJI;
+    return `${emoji} **${entry.description}** — ${interpolate(
+        pl.ANNIVERSARY_ORDINAL,
+        {
+            n: years,
+            date: formatDateInWords(entry.date),
+        },
+    )}`;
+}
+
+/**
+ * Builds the embed description lines for anniversary entries.
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * @param {(entry) => string} dayForEntry Returns the occurrence day ("YYYY-MM-DD") to render an entry for.
+ * @returns {string}
+ */
+function buildAnniversaryDescription(entries, dayForEntry) {
     return entries
-        .map((entry) => {
-            const base = interpolate(pl.ANNIVERSARY_TODAY, {
-                description: entry.description,
-            });
-            if (entry.date.slice(0, 4) === day.slice(0, 4)) {
-                return base;
-            }
-            return `${base} ${interpolate(pl.ANNIVERSARY_SINCE, { date: entry.date })}`;
-        })
+        .map((entry) => buildAnniversaryEntryLine(entry, dayForEntry(entry)))
         .join("\n");
+}
+
+/**
+ * Builds the daily notification embed for anniversaries matching the given day.
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * @param {string} day "YYYY-MM-DD"
+ * @returns {import('discord.js').EmbedBuilder}
+ */
+function buildAnniversaryEmbed(entries, day) {
+    return new EmbedBuilder()
+        .setTitle(
+            interpolate(pl.ANNIVERSARY_DAILY_TITLE, {
+                date: formatDateInWords(day),
+            }),
+        )
+        .setDescription(buildAnniversaryDescription(entries, () => day))
+        .setColor(EMBED_COLOR)
+        .setTimestamp();
+}
+
+/**
+ * Builds a preview embed showing every stored entry as it will appear
+ * on its next occurrence.
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * @param {string} day "YYYY-MM-DD" (today)
+ * @returns {import('discord.js').EmbedBuilder}
+ */
+function buildAnniversaryPreviewEmbed(entries, day) {
+    return new EmbedBuilder()
+        .setTitle(pl.ANNIVERSARY_TEST_TITLE)
+        .setDescription(
+            buildAnniversaryDescription(
+                entries,
+                (entry) =>
+                    `${nextOccurrenceYear(entry.date, day)}${entry.date.slice(4)}`,
+            ),
+        )
+        .setColor(EMBED_COLOR)
+        .setTimestamp();
 }
 
 /**
@@ -204,7 +307,9 @@ async function checkAndNotifyAnniversaries(
         }
         try {
             const channel = await client.channels.fetch(guildData.channelId);
-            await channel.send(buildAnniversaryMessage(matches, day));
+            await channel.send({
+                embeds: [buildAnniversaryEmbed(matches, day)],
+            });
         } catch (error) {
             console.error(
                 `[anniversaries] failed to notify guild ${guildId}:`,
@@ -216,16 +321,24 @@ async function checkAndNotifyAnniversaries(
 
 module.exports = {
     ANNIVERSARIES_PATH,
+    EMBED_COLOR,
+    DEFAULT_EMOJI,
     ensureAnniversariesFileExists,
     loadAnniversaries,
     saveAnniversaries,
     getGuildData,
     isValidAnniversaryDate,
+    isValidEmoji,
     addAnniversary,
     removeAnniversary,
     listAnniversaries,
     setNotificationChannel,
     getTodaysAnniversaries,
-    buildAnniversaryMessage,
+    formatDateInWords,
+    nextOccurrenceYear,
+    buildAnniversaryEntryLine,
+    buildAnniversaryDescription,
+    buildAnniversaryEmbed,
+    buildAnniversaryPreviewEmbed,
     checkAndNotifyAnniversaries,
 };

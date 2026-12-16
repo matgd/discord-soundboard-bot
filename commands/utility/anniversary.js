@@ -7,11 +7,18 @@ const {
 const { en, pl, interpolate } = require("../../localization/strings");
 const {
     isValidAnniversaryDate,
+    isValidEmoji,
     addAnniversary,
     removeAnniversary,
     listAnniversaries,
     setNotificationChannel,
+    buildAnniversaryPreviewEmbed,
+    DEFAULT_EMOJI,
 } = require("../../utils/anniversaries");
+const {
+    getDatePartsInTimeZone,
+    DEFAULT_TIME_ZONE,
+} = require("../../utils/scheduler");
 
 const ADMIN_PREFIX = "[ADMIN] ";
 const CMD_NAME = "anniversary";
@@ -53,6 +60,15 @@ module.exports = {
                             pl: pl.ANNIVERSARY_DESCRIPTION_OPTION,
                         })
                         .setRequired(true),
+                )
+                .addStringOption((option) =>
+                    option
+                        .setName("emoji")
+                        .setDescription(en.ANNIVERSARY_EMOJI_OPTION)
+                        .setDescriptionLocalizations({
+                            pl: pl.ANNIVERSARY_EMOJI_OPTION,
+                        })
+                        .setRequired(false),
                 ),
         )
         .addSubcommand((sub) =>
@@ -100,7 +116,15 @@ module.exports = {
                             ChannelType.GuildAnnouncement,
                         )
                         .setRequired(true),
-                ),
+                )
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName("test")
+                .setDescription(en.ANNIVERSARY_TEST_DESCRIPTION)
+                .setDescriptionLocalizations({
+                    pl: pl.ANNIVERSARY_TEST_DESCRIPTION,
+                }),
         ),
     async execute(interaction) {
         const subcommand = interaction.options.getSubcommand();
@@ -110,6 +134,7 @@ module.exports = {
             case "add": {
                 const date = interaction.options.getString("data", true);
                 const description = interaction.options.getString("opis", true);
+                const emoji = interaction.options.getString("emoji");
 
                 if (!isValidAnniversaryDate(date)) {
                     return interaction.reply({
@@ -117,7 +142,13 @@ module.exports = {
                         flags: EPHEMERAL_FLAGS,
                     });
                 }
-                const added = addAnniversary(guildId, date, description);
+                if (emoji !== null && !isValidEmoji(emoji)) {
+                    return interaction.reply({
+                        content: pl.ANNIVERSARY_INVALID_EMOJI,
+                        flags: EPHEMERAL_FLAGS,
+                    });
+                }
+                const added = addAnniversary(guildId, date, description, emoji ?? DEFAULT_EMOJI);
                 const content = added
                     ? interpolate(pl.ANNIVERSARY_ADDED, { date, description })
                     : pl.ANNIVERSARY_ALREADY_EXISTS;
@@ -140,7 +171,7 @@ module.exports = {
                     });
                 }
                 const lines = entries.map(
-                    (entry) => `- ${entry.date} — ${entry.description}`,
+                    (entry) => `- ${entry.emoji ?? DEFAULT_EMOJI} ${entry.date} — ${entry.description}`,
                 );
                 const content = `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: entries.length })}\n${lines.join("\n")}`;
                 return interaction.reply({ content, flags: EPHEMERAL_FLAGS });
@@ -152,6 +183,18 @@ module.exports = {
                     channel: `<#${channel.id}>`,
                 });
                 return interaction.reply({ content, flags: EPHEMERAL_FLAGS });
+            }
+            case "test": {
+                const entries = listAnniversaries(guildId);
+                if (entries.length === 0) {
+                    return interaction.reply({
+                        content: pl.ANNIVERSARY_TEST_EMPTY,
+                        flags: EPHEMERAL_FLAGS,
+                    });
+                }
+                const day = getDatePartsInTimeZone(new Date(), DEFAULT_TIME_ZONE).day;
+                const embed = buildAnniversaryPreviewEmbed(entries, day);
+                return interaction.reply({ embeds: [embed], flags: EPHEMERAL_FLAGS });
             }
         }
     },

@@ -8,19 +8,31 @@ const {
 const anniversaryCommand = require("../../../commands/utility/anniversary");
 const {
     isValidAnniversaryDate,
+    isValidEmoji,
     addAnniversary,
     removeAnniversary,
     listAnniversaries,
     setNotificationChannel,
+    buildAnniversaryPreviewEmbed,
+    DEFAULT_EMOJI,
 } = require("../../../utils/anniversaries");
+const { getDatePartsInTimeZone } = require("../../../utils/scheduler");
 const { en, pl, interpolate } = require("../../../localization/strings");
 
 jest.mock("../../../utils/anniversaries", () => ({
     isValidAnniversaryDate: jest.fn(),
+    isValidEmoji: jest.fn(),
     addAnniversary: jest.fn(),
     removeAnniversary: jest.fn(),
     listAnniversaries: jest.fn(),
     setNotificationChannel: jest.fn(),
+    buildAnniversaryPreviewEmbed: jest.fn(),
+    DEFAULT_EMOJI: "🎉",
+}));
+
+jest.mock("../../../utils/scheduler", () => ({
+    getDatePartsInTimeZone: jest.fn(() => ({ day: "2026-12-16" })),
+    DEFAULT_TIME_ZONE: "Europe/Warsaw",
 }));
 
 const EPHEMERAL_FLAGS = [
@@ -33,8 +45,9 @@ function makeInteraction(subcommand, options = {}) {
         guildId: "guild-1",
         options: {
             getSubcommand: () => subcommand,
-            getString: jest.fn((name) => options[name]),
-            getChannel: jest.fn((name) => options[name]),
+            // discord.js returns null for absent options
+            getString: jest.fn((name) => options[name] ?? null),
+            getChannel: jest.fn((name) => options[name] ?? null),
             getFocused: jest.fn(() => ({
                 name: "opis",
                 value: options.focused ?? "",
@@ -62,7 +75,36 @@ describe("anniversary command", () => {
     });
 
     describe("add subcommand", () => {
-        it("should add a valid anniversary", async () => {
+        it("should add a valid anniversary with the chosen emoji", async () => {
+            isValidAnniversaryDate.mockReturnValue(true);
+            isValidEmoji.mockReturnValue(true);
+            addAnniversary.mockReturnValue(true);
+            const interaction = makeInteraction("add", {
+                data: "2001-09-11",
+                opis: "Wydarzenie",
+                emoji: "🎂",
+            });
+
+            await anniversaryCommand.execute(interaction);
+
+            expect(isValidAnniversaryDate).toHaveBeenCalledWith("2001-09-11");
+            expect(isValidEmoji).toHaveBeenCalledWith("🎂");
+            expect(addAnniversary).toHaveBeenCalledWith(
+                "guild-1",
+                "2001-09-11",
+                "Wydarzenie",
+                "🎂",
+            );
+            expect(interaction.reply).toHaveBeenCalledWith({
+                content: interpolate(pl.ANNIVERSARY_ADDED, {
+                    date: "2001-09-11",
+                    description: "Wydarzenie",
+                }),
+                flags: EPHEMERAL_FLAGS,
+            });
+        });
+
+        it("should default the emoji when none is provided", async () => {
             isValidAnniversaryDate.mockReturnValue(true);
             addAnniversary.mockReturnValue(true);
             const interaction = makeInteraction("add", {
@@ -72,19 +114,13 @@ describe("anniversary command", () => {
 
             await anniversaryCommand.execute(interaction);
 
-            expect(isValidAnniversaryDate).toHaveBeenCalledWith("2001-09-11");
+            expect(isValidEmoji).not.toHaveBeenCalled();
             expect(addAnniversary).toHaveBeenCalledWith(
                 "guild-1",
                 "2001-09-11",
                 "Wydarzenie",
+                DEFAULT_EMOJI,
             );
-            expect(interaction.reply).toHaveBeenCalledWith({
-                content: interpolate(pl.ANNIVERSARY_ADDED, {
-                    date: "2001-09-11",
-                    description: "Wydarzenie",
-                }),
-                flags: EPHEMERAL_FLAGS,
-            });
         });
 
         it("should reject an invalid date format", async () => {
@@ -99,6 +135,24 @@ describe("anniversary command", () => {
             expect(addAnniversary).not.toHaveBeenCalled();
             expect(interaction.reply).toHaveBeenCalledWith({
                 content: pl.ANNIVERSARY_INVALID_DATE,
+                flags: EPHEMERAL_FLAGS,
+            });
+        });
+
+        it("should reject an invalid emoji", async () => {
+            isValidAnniversaryDate.mockReturnValue(true);
+            isValidEmoji.mockReturnValue(false);
+            const interaction = makeInteraction("add", {
+                data: "2001-09-11",
+                opis: "Wydarzenie",
+                emoji: "abc",
+            });
+
+            await anniversaryCommand.execute(interaction);
+
+            expect(addAnniversary).not.toHaveBeenCalled();
+            expect(interaction.reply).toHaveBeenCalledWith({
+                content: pl.ANNIVERSARY_INVALID_EMOJI,
                 flags: EPHEMERAL_FLAGS,
             });
         });
@@ -169,17 +223,31 @@ describe("anniversary command", () => {
             });
         });
 
-        it("should list all anniversaries", async () => {
+        it("should list all anniversaries with their emoji", async () => {
             listAnniversaries.mockReturnValue([
-                { date: "2001-09-11", description: "A" },
-                { date: "2010-05-17", description: "B" },
+                { date: "2001-09-11", description: "A", emoji: "🎂" },
+                { date: "2010-05-17", description: "B", emoji: "🎉" },
             ]);
             const interaction = makeInteraction("list");
 
             await anniversaryCommand.execute(interaction);
 
             expect(interaction.reply).toHaveBeenCalledWith({
-                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\n- 2001-09-11 — A\n- 2010-05-17 — B`,
+                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\n- 🎂 2001-09-11 — A\n- 🎉 2010-05-17 — B`,
+                flags: EPHEMERAL_FLAGS,
+            });
+        });
+
+        it("should fall back to the default emoji for legacy entries", async () => {
+            listAnniversaries.mockReturnValue([
+                { date: "2001-09-11", description: "A" },
+            ]);
+            const interaction = makeInteraction("list");
+
+            await anniversaryCommand.execute(interaction);
+
+            expect(interaction.reply).toHaveBeenCalledWith({
+                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 1 })}\n- ${DEFAULT_EMOJI} 2001-09-11 — A`,
                 flags: EPHEMERAL_FLAGS,
             });
         });
@@ -201,6 +269,46 @@ describe("anniversary command", () => {
                 content: interpolate(pl.ANNIVERSARY_CHANNEL_SET, {
                     channel: "<#999>",
                 }),
+                flags: EPHEMERAL_FLAGS,
+            });
+        });
+    });
+
+    describe("test subcommand", () => {
+        it("should report when there is nothing to preview", async () => {
+            listAnniversaries.mockReturnValue([]);
+            const interaction = makeInteraction("test");
+
+            await anniversaryCommand.execute(interaction);
+
+            expect(buildAnniversaryPreviewEmbed).not.toHaveBeenCalled();
+            expect(interaction.reply).toHaveBeenCalledWith({
+                content: pl.ANNIVERSARY_TEST_EMPTY,
+                flags: EPHEMERAL_FLAGS,
+            });
+        });
+
+        it("should reply with the preview embed for all entries", async () => {
+            const entries = [
+                { date: "2001-09-11", description: "A", emoji: "🎂" },
+                { date: "2010-05-17", description: "B", emoji: "🎉" },
+            ];
+            listAnniversaries.mockReturnValue(entries);
+            buildAnniversaryPreviewEmbed.mockReturnValue("FAKE_EMBED");
+            const interaction = makeInteraction("test");
+
+            await anniversaryCommand.execute(interaction);
+
+            expect(getDatePartsInTimeZone).toHaveBeenCalledWith(
+                expect.any(Date),
+                "Europe/Warsaw",
+            );
+            expect(buildAnniversaryPreviewEmbed).toHaveBeenCalledWith(
+                entries,
+                "2026-12-16",
+            );
+            expect(interaction.reply).toHaveBeenCalledWith({
+                embeds: ["FAKE_EMBED"],
                 flags: EPHEMERAL_FLAGS,
             });
         });
