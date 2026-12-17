@@ -14,6 +14,8 @@ const {
     listAnniversaries,
     setNotificationChannel,
     buildAnniversaryPreviewEmbed,
+    sortAnniversariesByProximity,
+    buildAnniversaryListLines,
     DEFAULT_EMOJI,
 } = require("../../../utils/anniversaries");
 const { getDatePartsInTimeZone } = require("../../../utils/scheduler");
@@ -27,6 +29,10 @@ jest.mock("../../../utils/anniversaries", () => ({
     listAnniversaries: jest.fn(),
     setNotificationChannel: jest.fn(),
     buildAnniversaryPreviewEmbed: jest.fn(),
+    sortAnniversariesByProximity: jest.fn((entries) => [...entries]),
+    buildAnniversaryListLines: jest.fn((entries) =>
+        entries.map((entry) => `LINE:${entry.description}`),
+    ),
     DEFAULT_EMOJI: "🎉",
 }));
 
@@ -223,31 +229,26 @@ describe("anniversary command", () => {
             });
         });
 
-        it("should list all anniversaries with their emoji", async () => {
-            listAnniversaries.mockReturnValue([
+        it("should list all anniversaries sorted by proximity", async () => {
+            const entries = [
                 { date: "2001-09-11", description: "A", emoji: "🎂" },
                 { date: "2010-05-17", description: "B", emoji: "🎉" },
-            ]);
+            ];
+            listAnniversaries.mockReturnValue(entries);
             const interaction = makeInteraction("list");
 
             await anniversaryCommand.execute(interaction);
 
+            expect(sortAnniversariesByProximity).toHaveBeenCalledWith(
+                entries,
+                "2026-12-16",
+            );
+            expect(buildAnniversaryListLines).toHaveBeenCalledWith(
+                entries,
+                "2026-12-16",
+            );
             expect(interaction.reply).toHaveBeenCalledWith({
-                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\n- 🎂 2001-09-11 — A\n- 🎉 2010-05-17 — B`,
-                flags: EPHEMERAL_FLAGS,
-            });
-        });
-
-        it("should fall back to the default emoji for legacy entries", async () => {
-            listAnniversaries.mockReturnValue([
-                { date: "2001-09-11", description: "A" },
-            ]);
-            const interaction = makeInteraction("list");
-
-            await anniversaryCommand.execute(interaction);
-
-            expect(interaction.reply).toHaveBeenCalledWith({
-                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 1 })}\n- ${DEFAULT_EMOJI} 2001-09-11 — A`,
+                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\nLINE:A\nLINE:B`,
                 flags: EPHEMERAL_FLAGS,
             });
         });

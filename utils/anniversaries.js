@@ -208,6 +208,66 @@ function nextOccurrenceYear(dateStr, dayStr) {
 }
 
 /**
+ * Returns the number of days until an anniversary next occurs, relative to the given day.
+ * Same-day entries return 0.
+ * @param {string} dateStr "YYYY-MM-DD"
+ * @param {string} dayStr "YYYY-MM-DD" (today)
+ * @returns {number}
+ */
+function daysUntilNextOccurrence(dateStr, dayStr) {
+    const year = nextOccurrenceYear(dateStr, dayStr);
+    const month = Number(dateStr.slice(5, 7));
+    const day = Number(dateStr.slice(8, 10));
+    const today = Date.UTC(
+        Number(dayStr.slice(0, 4)),
+        Number(dayStr.slice(5, 7)) - 1,
+        Number(dayStr.slice(8, 10)),
+    );
+    return Math.round((Date.UTC(year, month - 1, day) - today) / 86_400_000);
+}
+
+/**
+ * Sorts entries by proximity of their next occurrence (soonest first).
+ * Same-day entries are ordered oldest (biggest anniversary) first.
+ * Does not mutate the input array.
+ * @param {{ date: string, description: string }[]} entries
+ * @param {string} dayStr "YYYY-MM-DD" (today)
+ * @returns {{ date: string, description: string }[]}
+ */
+function sortAnniversariesByProximity(entries, dayStr) {
+    return [...entries].sort((a, b) => {
+        const diff =
+            daysUntilNextOccurrence(a.date, dayStr) -
+            daysUntilNextOccurrence(b.date, dayStr);
+        if (diff !== 0) {
+            return diff;
+        }
+        return Number(a.date.slice(0, 4)) - Number(b.date.slice(0, 4));
+    });
+}
+
+/**
+ * Formats entries as list lines with emoji, date, description and a
+ * proximity suffix ("today!", "in 1 day", "in {n} days").
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * @param {string} dayStr "YYYY-MM-DD" (today)
+ * @returns {string[]}
+ */
+function buildAnniversaryListLines(entries, dayStr) {
+    return entries.map((entry) => {
+        const days = daysUntilNextOccurrence(entry.date, dayStr);
+        const suffix =
+            days === 0
+                ? pl.ANNIVERSARY_TODAY_SHORT
+                : days === 1
+                  ? pl.ANNIVERSARY_IN_ONE_DAY
+                  : interpolate(pl.ANNIVERSARY_IN_DAYS, { n: days });
+        const emoji = entry.emoji ?? DEFAULT_EMOJI;
+        return `- ${emoji} ${entry.date} — ${entry.description} (${suffix})`;
+    });
+}
+
+/**
  * Formats a single anniversary entry as it appears on the day it fires.
  * Same-year entries are shown as planned for that day instead of an ordinal.
  * @param {{ date: string, description: string, emoji?: string }} entry
@@ -336,6 +396,9 @@ module.exports = {
     getTodaysAnniversaries,
     formatDateInWords,
     nextOccurrenceYear,
+    daysUntilNextOccurrence,
+    sortAnniversariesByProximity,
+    buildAnniversaryListLines,
     buildAnniversaryEntryLine,
     buildAnniversaryDescription,
     buildAnniversaryEmbed,

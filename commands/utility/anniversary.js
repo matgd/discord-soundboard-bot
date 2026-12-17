@@ -13,6 +13,8 @@ const {
     listAnniversaries,
     setNotificationChannel,
     buildAnniversaryPreviewEmbed,
+    sortAnniversariesByProximity,
+    buildAnniversaryListLines,
     DEFAULT_EMOJI,
 } = require("../../utils/anniversaries");
 const {
@@ -116,7 +118,7 @@ module.exports = {
                             ChannelType.GuildAnnouncement,
                         )
                         .setRequired(true),
-                )
+                ),
         )
         .addSubcommand((sub) =>
             sub
@@ -148,7 +150,12 @@ module.exports = {
                         flags: EPHEMERAL_FLAGS,
                     });
                 }
-                const added = addAnniversary(guildId, date, description, emoji ?? DEFAULT_EMOJI);
+                const added = addAnniversary(
+                    guildId,
+                    date,
+                    description,
+                    emoji ?? DEFAULT_EMOJI,
+                );
                 const content = added
                     ? interpolate(pl.ANNIVERSARY_ADDED, { date, description })
                     : pl.ANNIVERSARY_ALREADY_EXISTS;
@@ -170,10 +177,13 @@ module.exports = {
                         flags: EPHEMERAL_FLAGS,
                     });
                 }
-                const lines = entries.map(
-                    (entry) => `- ${entry.emoji ?? DEFAULT_EMOJI} ${entry.date} — ${entry.description}`,
-                );
-                const content = `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: entries.length })}\n${lines.join("\n")}`;
+                const day = getDatePartsInTimeZone(
+                    new Date(),
+                    DEFAULT_TIME_ZONE,
+                ).day;
+                const sorted = sortAnniversariesByProximity(entries, day);
+                const lines = buildAnniversaryListLines(sorted, day);
+                const content = `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: sorted.length })}\n${lines.join("\n")}`;
                 return interaction.reply({ content, flags: EPHEMERAL_FLAGS });
             }
             case "channel": {
@@ -192,9 +202,15 @@ module.exports = {
                         flags: EPHEMERAL_FLAGS,
                     });
                 }
-                const day = getDatePartsInTimeZone(new Date(), DEFAULT_TIME_ZONE).day;
+                const day = getDatePartsInTimeZone(
+                    new Date(),
+                    DEFAULT_TIME_ZONE,
+                ).day;
                 const embed = buildAnniversaryPreviewEmbed(entries, day);
-                return interaction.reply({ embeds: [embed], flags: EPHEMERAL_FLAGS });
+                return interaction.reply({
+                    embeds: [embed],
+                    flags: EPHEMERAL_FLAGS,
+                });
             }
         }
     },
