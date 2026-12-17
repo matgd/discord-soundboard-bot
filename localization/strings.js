@@ -117,8 +117,6 @@ module.exports = {
             'No anniversary with description "{description}".',
         ANNIVERSARY_LIST_EMPTY: "No anniversaries saved.",
         ANNIVERSARY_LIST_TITLE: "Anniversaries ({n}):",
-        ANNIVERSARY_LIST_CMD_DESCRIPTION:
-            "Show anniversaries sorted from the next upcoming one.",
         ANNIVERSARY_CHANNEL_SET:
             "Anniversary notifications will be sent to {channel}.",
         ANNIVERSARY_DAILY_TITLE: "🎉 Anniversaries — {date}",
@@ -240,8 +238,6 @@ module.exports = {
             'Nie znaleziono rocznicy o opisie "{description}".',
         ANNIVERSARY_LIST_EMPTY: "Brak zapisanych rocznic.",
         ANNIVERSARY_LIST_TITLE: "Rocznice ({n}):",
-        ANNIVERSARY_LIST_CMD_DESCRIPTION:
-            "Pokaż rocznice posortowane od najbliższej.",
         ANNIVERSARY_CHANNEL_SET:
             "Powiadomienia o rocznicach będą wysyłane na {channel}.",
         ANNIVERSARY_DAILY_TITLE: "🎉 Rocznice — {date}",
