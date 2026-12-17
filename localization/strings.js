@@ -119,9 +119,6 @@ module.exports = {
         ANNIVERSARY_LIST_TITLE: "Anniversaries ({n}):",
         ANNIVERSARY_LIST_CMD_DESCRIPTION:
             "Show anniversaries sorted from the next upcoming one.",
-        ANNIVERSARY_IN_DAYS: "in {n} days",
-        ANNIVERSARY_IN_ONE_DAY: "in 1 day",
-        ANNIVERSARY_TODAY_SHORT: "today!",
         ANNIVERSARY_CHANNEL_SET:
             "Anniversary notifications will be sent to {channel}.",
         ANNIVERSARY_DAILY_TITLE: "🎉 Anniversaries — {date}",
@@ -132,6 +129,9 @@ module.exports = {
         ANNIVERSARY_TEST_DESCRIPTION: "Preview the daily notification.",
         ANNIVERSARY_TEST_TITLE: "Anniversaries — preview",
         ANNIVERSARY_TEST_EMPTY: "Nothing to show — no anniversaries saved.",
+        ANNIVERSARY_WHEN_TODAY: "Today",
+        ANNIVERSARY_WHEN_IN_ONE_DAY: "In 1 day",
+        ANNIVERSARY_WHEN_IN_DAYS: "In {n} days",
     },
     pl: {
         DISCONNECT_BOT_FROM_THE_VOICE_CHANNEL:
@@ -240,9 +240,6 @@ module.exports = {
         ANNIVERSARY_LIST_TITLE: "Rocznice ({n}):",
         ANNIVERSARY_LIST_CMD_DESCRIPTION:
             "Pokaż rocznice posortowane od najbliższej.",
-        ANNIVERSARY_IN_DAYS: "za {n} dni",
-        ANNIVERSARY_IN_ONE_DAY: "za 1 dzień",
-        ANNIVERSARY_TODAY_SHORT: "dzisiaj!",
         ANNIVERSARY_CHANNEL_SET:
             "Powiadomienia o rocznicach będą wysyłane na {channel}.",
         ANNIVERSARY_DAILY_TITLE: "🎉 Rocznice — {date}",
@@ -255,6 +252,9 @@ module.exports = {
         ANNIVERSARY_TEST_TITLE: "Rocznice — podgląd",
         ANNIVERSARY_TEST_EMPTY:
             "Nie ma czego pokazać — brak zapisanych rocznic.",
+        ANNIVERSARY_WHEN_TODAY: "Dzisiaj",
+        ANNIVERSARY_WHEN_IN_ONE_DAY: "Za 1 dzień",
+        ANNIVERSARY_WHEN_IN_DAYS: "Za {n} dni",
     },
     interpolate,
 };

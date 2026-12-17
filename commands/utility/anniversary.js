@@ -52,7 +52,8 @@ module.exports = {
                         .setDescriptionLocalizations({
                             pl: pl.ANNIVERSARY_DATE_OPTION,
                         })
-                        .setRequired(true),
+                        .setRequired(true)
+                        .setMaxLength(10),
                 )
                 .addStringOption((option) =>
                     option
@@ -61,7 +62,8 @@ module.exports = {
                         .setDescriptionLocalizations({
                             pl: pl.ANNIVERSARY_DESCRIPTION_OPTION,
                         })
-                        .setRequired(true),
+                        .setRequired(true)
+                        .setMaxLength(100),
                 )
                 .addStringOption((option) =>
                     option
@@ -70,7 +72,8 @@ module.exports = {
                         .setDescriptionLocalizations({
                             pl: pl.ANNIVERSARY_EMOJI_OPTION,
                         })
-                        .setRequired(false),
+                        .setRequired(false)
+                        .setMaxLength(64),
                 ),
         )
         .addSubcommand((sub) =>
@@ -88,6 +91,7 @@ module.exports = {
                             pl: pl.ANNIVERSARY_DESCRIPTION_OPTION,
                         })
                         .setRequired(true)
+                        .setMaxLength(100)
                         .setAutocomplete(true),
                 ),
         )
@@ -225,7 +229,7 @@ module.exports = {
             .slice(0, 25)
             .map((entry) => ({
                 name: `${entry.date} — ${entry.description}`.slice(0, 100),
-                value: entry.description,
+                value: entry.description.slice(0, 100),
             }));
         return interaction.respond(choices);
     },

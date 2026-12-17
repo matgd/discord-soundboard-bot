@@ -49,6 +49,7 @@ const EPHEMERAL_FLAGS = [
 function makeInteraction(subcommand, options = {}) {
     return {
         guildId: "guild-1",
+        user: { id: "owner-1" },
         options: {
             getSubcommand: () => subcommand,
             // discord.js returns null for absent options
@@ -78,6 +79,17 @@ describe("anniversary command", () => {
         expect(anniversaryCommand.data.default_member_permissions).toBe(
             String(PermissionFlagsBits.Administrator),
         );
+    });
+
+    it("should cap input lengths on options", () => {
+        const json = anniversaryCommand.data.toJSON();
+        const add = json.options.find((option) => option.name === "add");
+        const [data, opis, emoji] = add.options;
+        expect(data.max_length).toBe(10);
+        expect(opis.max_length).toBe(100);
+        expect(emoji.max_length).toBe(64);
+        const remove = json.options.find((option) => option.name === "remove");
+        expect(remove.options[0].max_length).toBe(100);
     });
 
     describe("add subcommand", () => {

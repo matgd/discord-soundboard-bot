@@ -55,6 +55,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await command.execute(interaction);
     } catch (error) {
         console.error(error);
+        // Journalctl collapses nested objects — log Discord validation errors in full
+        if (error?.rawError) {
+            console.error("rawError:", JSON.stringify(error.rawError, null, 2));
+        }
         if (interaction.replied || interaction.deferred) {
             await interaction.followUp({
                 content: "There was an error while executing this command!",

@@ -247,23 +247,51 @@ function sortAnniversariesByProximity(entries, dayStr) {
 }
 
 /**
- * Formats entries as list lines with emoji, date, description and a
- * proximity suffix ("today!", "in 1 day", "in {n} days").
- * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * Formats a "YYYY-MM-DD" date as "DD.MM.YYYY".
+ * @param {string} dateStr
+ * @returns {string}
+ */
+function formatDateWithDots(dateStr) {
+    const [year, month, day] = dateStr.split("-");
+    return `${day}.${month}.${year}`;
+}
+
+/**
+ * Truncates a title to a maximum length, appending an ellipsis when cut.
+ * @param {string} title
+ * @param {number} [maxLength=30]
+ * @returns {string}
+ */
+function truncateTitle(title, maxLength = 30) {
+    return title.length > maxLength
+        ? `${title.slice(0, maxLength - 1)}…`
+        : title;
+}
+
+/**
+ * Formats entries as compact list lines:
+ * "Za N dni **X.** (DD.MM.YYYY) — TYTUŁ" (title truncated to 30 chars).
+ * The bolded ordinal is the anniversary number at its next occurrence;
+ * same-year entries (not yet a full year old) omit the ordinal.
+ * @param {{ date: string, description: string }[]} entries
  * @param {string} dayStr "YYYY-MM-DD" (today)
  * @returns {string[]}
  */
 function buildAnniversaryListLines(entries, dayStr) {
     return entries.map((entry) => {
         const days = daysUntilNextOccurrence(entry.date, dayStr);
-        const suffix =
+        const when =
             days === 0
-                ? pl.ANNIVERSARY_TODAY_SHORT
+                ? pl.ANNIVERSARY_WHEN_TODAY
                 : days === 1
-                  ? pl.ANNIVERSARY_IN_ONE_DAY
-                  : interpolate(pl.ANNIVERSARY_IN_DAYS, { n: days });
-        const emoji = entry.emoji ?? DEFAULT_EMOJI;
-        return `- ${emoji} ${entry.date} — ${entry.description} (${suffix})`;
+                  ? pl.ANNIVERSARY_WHEN_IN_ONE_DAY
+                  : interpolate(pl.ANNIVERSARY_WHEN_IN_DAYS, { n: days });
+        const years =
+            nextOccurrenceYear(entry.date, dayStr) -
+            Number(entry.date.slice(0, 4));
+        const ordinal = years > 0 ? ` **${years}.**` : "";
+        const title = truncateTitle(entry.description);
+        return `${when}${ordinal} (${formatDateWithDots(entry.date)}) — ${title}`;
     });
 }
 
@@ -395,6 +423,8 @@ module.exports = {
     setNotificationChannel,
     getTodaysAnniversaries,
     formatDateInWords,
+    formatDateWithDots,
+    truncateTitle,
     nextOccurrenceYear,
     daysUntilNextOccurrence,
     sortAnniversariesByProximity,

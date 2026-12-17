@@ -20,6 +20,8 @@ const {
     setNotificationChannel,
     getTodaysAnniversaries,
     formatDateInWords,
+    formatDateWithDots,
+    truncateTitle,
     nextOccurrenceYear,
     daysUntilNextOccurrence,
     sortAnniversariesByProximity,
@@ -346,20 +348,63 @@ describe("anniversaries", () => {
         });
     });
 
+    describe("formatDateWithDots", () => {
+        it("should format a date as DD.MM.YYYY", () => {
+            expect(formatDateWithDots("2001-09-11")).toBe("11.09.2001");
+            expect(formatDateWithDots("2026-12-15")).toBe("15.12.2026");
+        });
+    });
+
+    describe("truncateTitle", () => {
+        it("should keep short titles as-is", () => {
+            expect(truncateTitle("Rocznica ślubu")).toBe("Rocznica ślubu");
+        });
+
+        it("should truncate to 30 chars with an ellipsis", () => {
+            const long =
+                "Bardzo długi tytuł rocznicy który zdecydowanie przekracza limit";
+            const result = truncateTitle(long);
+            expect(result).toHaveLength(30);
+            expect(result.endsWith("…")).toBe(true);
+        });
+    });
+
     describe("buildAnniversaryListLines", () => {
         const today = "2026-12-16";
 
-        it("should format entries with a proximity suffix", () => {
+        it("should format entries with proximity, ordinal and dotted date", () => {
             const entries = [
-                { date: "2001-12-16", description: "Dziś", emoji: "🎂" },
-                { date: "2026-12-17", description: "Jutro", emoji: "🎉" },
-                { date: "2001-12-20", description: "Wkrótce" },
+                {
+                    date: "2001-12-16",
+                    description: "Rocznica ślubu",
+                    emoji: "🎂",
+                },
+                {
+                    date: "2026-12-17",
+                    description: "Jutrzejszy wybuch",
+                    emoji: "🎉",
+                },
+                { date: "2001-12-20", description: "Urodziny firmy" },
             ];
             expect(buildAnniversaryListLines(entries, today)).toEqual([
-                `- 🎂 2001-12-16 — Dziś (${pl.ANNIVERSARY_TODAY_SHORT})`,
-                `- 🎉 2026-12-17 — Jutro (${pl.ANNIVERSARY_IN_ONE_DAY})`,
-                `- ${DEFAULT_EMOJI} 2001-12-20 — Wkrótce (${interpolate(pl.ANNIVERSARY_IN_DAYS, { n: 4 })})`,
+                `Dzisiaj **25.** (16.12.2001) — Rocznica ślubu`,
+                `Za 1 dzień (17.12.2026) — Jutrzejszy wybuch`,
+                `Za 4 dni **25.** (20.12.2001) — Urodziny firmy`,
             ]);
+        });
+
+        it("should truncate titles to 30 chars", () => {
+            const entries = [
+                {
+                    date: "2001-12-20",
+                    description:
+                        "Bardzo długi tytuł rocznicy który zdecydowanie przekracza limit",
+                },
+            ];
+            const [line] = buildAnniversaryListLines(entries, today);
+            const title = line.split(" — ")[1];
+            expect(title).toHaveLength(30);
+            expect(title.endsWith("…")).toBe(true);
         });
     });
 
