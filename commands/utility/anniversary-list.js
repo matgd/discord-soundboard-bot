@@ -1,9 +1,8 @@
 const { SlashCommandBuilder, MessageFlags } = require("discord.js");
-const { en, pl, interpolate } = require("../../localization/strings");
+const { en, pl } = require("../../localization/strings");
 const {
     listAnniversaries,
-    sortAnniversariesByProximity,
-    buildAnniversaryListLines,
+    buildAnniversaryListEmbed,
 } = require("../../utils/anniversaries");
 const {
     getDatePartsInTimeZone,
@@ -33,9 +32,7 @@ module.exports = {
             });
         }
         const day = getDatePartsInTimeZone(new Date(), DEFAULT_TIME_ZONE).day;
-        const sorted = sortAnniversariesByProximity(entries, day);
-        const lines = buildAnniversaryListLines(sorted, day);
-        const content = `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: sorted.length })}\n${lines.join("\n")}`;
-        return interaction.reply({ content, flags: EPHEMERAL_FLAGS });
+        const embed = buildAnniversaryListEmbed(entries, day);
+        return interaction.reply({ embeds: [embed], flags: EPHEMERAL_FLAGS });
     },
 };

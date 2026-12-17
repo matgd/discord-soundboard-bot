@@ -132,6 +132,8 @@ module.exports = {
         ANNIVERSARY_WHEN_TODAY: "Today",
         ANNIVERSARY_WHEN_IN_ONE_DAY: "In 1 day",
         ANNIVERSARY_WHEN_IN_DAYS: "In {n} days",
+        ANNIVERSARY_YEARS_SHORT: "{n}. anniversary",
+        ANNIVERSARY_LIST_MORE: "…and {n} more",
     },
     pl: {
         DISCONNECT_BOT_FROM_THE_VOICE_CHANNEL:
@@ -255,6 +257,8 @@ module.exports = {
         ANNIVERSARY_WHEN_TODAY: "Dzisiaj",
         ANNIVERSARY_WHEN_IN_ONE_DAY: "Za 1 dzień",
         ANNIVERSARY_WHEN_IN_DAYS: "Za {n} dni",
+        ANNIVERSARY_YEARS_SHORT: "{n}. rocznica",
+        ANNIVERSARY_LIST_MORE: "…oraz {n} kolejnych",
     },
     interpolate,
 };

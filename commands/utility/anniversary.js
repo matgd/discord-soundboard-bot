@@ -13,8 +13,7 @@ const {
     listAnniversaries,
     setNotificationChannel,
     buildAnniversaryPreviewEmbed,
-    sortAnniversariesByProximity,
-    buildAnniversaryListLines,
+    buildAnniversaryListEmbed,
     DEFAULT_EMOJI,
 } = require("../../utils/anniversaries");
 const {
@@ -185,10 +184,11 @@ module.exports = {
                     new Date(),
                     DEFAULT_TIME_ZONE,
                 ).day;
-                const sorted = sortAnniversariesByProximity(entries, day);
-                const lines = buildAnniversaryListLines(sorted, day);
-                const content = `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: sorted.length })}\n${lines.join("\n")}`;
-                return interaction.reply({ content, flags: EPHEMERAL_FLAGS });
+                const embed = buildAnniversaryListEmbed(entries, day);
+                return interaction.reply({
+                    embeds: [embed],
+                    flags: EPHEMERAL_FLAGS,
+                });
             }
             case "channel": {
                 const channel = interaction.options.getChannel("kanał", true);

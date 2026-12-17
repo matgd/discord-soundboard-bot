@@ -14,8 +14,7 @@ const {
     listAnniversaries,
     setNotificationChannel,
     buildAnniversaryPreviewEmbed,
-    sortAnniversariesByProximity,
-    buildAnniversaryListLines,
+    buildAnniversaryListEmbed,
     DEFAULT_EMOJI,
 } = require("../../../utils/anniversaries");
 const { getDatePartsInTimeZone } = require("../../../utils/scheduler");
@@ -29,10 +28,7 @@ jest.mock("../../../utils/anniversaries", () => ({
     listAnniversaries: jest.fn(),
     setNotificationChannel: jest.fn(),
     buildAnniversaryPreviewEmbed: jest.fn(),
-    sortAnniversariesByProximity: jest.fn((entries) => [...entries]),
-    buildAnniversaryListLines: jest.fn((entries) =>
-        entries.map((entry) => `LINE:${entry.description}`),
-    ),
+    buildAnniversaryListEmbed: jest.fn().mockReturnValue("FAKE_LIST_EMBED"),
     DEFAULT_EMOJI: "🎉",
 }));
 
@@ -241,7 +237,7 @@ describe("anniversary command", () => {
             });
         });
 
-        it("should list all anniversaries sorted by proximity", async () => {
+        it("should reply with the list embed", async () => {
             const entries = [
                 { date: "2001-09-11", description: "A", emoji: "🎂" },
                 { date: "2010-05-17", description: "B", emoji: "🎉" },
@@ -251,16 +247,12 @@ describe("anniversary command", () => {
 
             await anniversaryCommand.execute(interaction);
 
-            expect(sortAnniversariesByProximity).toHaveBeenCalledWith(
-                entries,
-                "2026-12-16",
-            );
-            expect(buildAnniversaryListLines).toHaveBeenCalledWith(
+            expect(buildAnniversaryListEmbed).toHaveBeenCalledWith(
                 entries,
                 "2026-12-16",
             );
             expect(interaction.reply).toHaveBeenCalledWith({
-                content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\nLINE:A\nLINE:B`,
+                embeds: ["FAKE_LIST_EMBED"],
                 flags: EPHEMERAL_FLAGS,
             });
         });

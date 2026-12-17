@@ -26,6 +26,8 @@ const {
     daysUntilNextOccurrence,
     sortAnniversariesByProximity,
     buildAnniversaryListLines,
+    computeDynamicTitleLimit,
+    buildAnniversaryListEmbed,
     buildAnniversaryEntryLine,
     buildAnniversaryEmbed,
     buildAnniversaryPreviewEmbed,
@@ -356,23 +358,40 @@ describe("anniversaries", () => {
     });
 
     describe("truncateTitle", () => {
-        it("should keep short titles as-is", () => {
-            expect(truncateTitle("Rocznica ślubu")).toBe("Rocznica ślubu");
+        it("should keep titles within the limit as-is", () => {
+            expect(truncateTitle("Rocznica ślubu", 30)).toBe("Rocznica ślubu");
         });
 
-        it("should truncate to 30 chars with an ellipsis", () => {
+        it("should truncate to the given limit with an ellipsis", () => {
             const long =
                 "Bardzo długi tytuł rocznicy który zdecydowanie przekracza limit";
-            const result = truncateTitle(long);
+            const result = truncateTitle(long, 30);
             expect(result).toHaveLength(30);
             expect(result.endsWith("…")).toBe(true);
+        });
+    });
+
+    describe("computeDynamicTitleLimit", () => {
+        it("should allow the full title length for few entries", () => {
+            expect(computeDynamicTitleLimit(1)).toBe(100);
+            expect(computeDynamicTitleLimit(10)).toBe(100);
+        });
+
+        it("should shrink the limit for many entries", () => {
+            const limit = computeDynamicTitleLimit(50);
+            expect(limit).toBeGreaterThanOrEqual(20);
+            expect(limit).toBeLessThan(100);
+        });
+
+        it("should never go below the minimum", () => {
+            expect(computeDynamicTitleLimit(1000)).toBe(20);
         });
     });
 
     describe("buildAnniversaryListLines", () => {
         const today = "2026-12-16";
 
-        it("should format entries with proximity, ordinal and dotted date", () => {
+        it("should format entries with emoji, ordinal, dotted date and proximity", () => {
             const entries = [
                 {
                     date: "2001-12-16",
@@ -387,24 +406,69 @@ describe("anniversaries", () => {
                 { date: "2001-12-20", description: "Urodziny firmy" },
             ];
             expect(buildAnniversaryListLines(entries, today)).toEqual([
-                `Dzisiaj **25.** (16.12.2001) — Rocznica ślubu`,
-                `Za 1 dzień (17.12.2026) — Jutrzejszy wybuch`,
-                `Za 4 dni **25.** (20.12.2001) — Urodziny firmy`,
+                `🎂 **Rocznica ślubu** · 25. rocznica · 16.12.2001 · **dzisiaj**`,
+                `🎉 **Jutrzejszy wybuch** · 17.12.2026 · **za 1 dzień**`,
+                `${DEFAULT_EMOJI} **Urodziny firmy** · 25. rocznica · 20.12.2001 · **za 4 dni**`,
             ]);
         });
 
-        it("should truncate titles to 30 chars", () => {
+        it("should truncate titles to the dynamic limit", () => {
+            const many = Array.from({ length: 50 }, (_, i) => ({
+                date: `2000-01-${String((i % 28) + 1).padStart(2, "0")}`,
+                description:
+                    "Bardzo długi tytuł rocznicy który zdecydowanie przekracza limit",
+            }));
+            const [line] = buildAnniversaryListLines(many, today);
+            const title = line.split("**")[1];
+            expect(title.length).toBeLessThanOrEqual(
+                computeDynamicTitleLimit(50),
+            );
+        });
+    });
+
+    describe("buildAnniversaryListEmbed", () => {
+        const today = "2026-12-16";
+
+        it("should build an embed with all entries when below the cap", () => {
             const entries = [
-                {
-                    date: "2001-12-20",
-                    description:
-                        "Bardzo długi tytuł rocznicy który zdecydowanie przekracza limit",
-                },
+                { date: "2001-12-20", description: "A", emoji: "🎂" },
+                { date: "2010-06-01", description: "B" },
             ];
-            const [line] = buildAnniversaryListLines(entries, today);
-            const title = line.split(" — ")[1];
-            expect(title).toHaveLength(30);
-            expect(title.endsWith("…")).toBe(true);
+            const embed = buildAnniversaryListEmbed(entries, today);
+
+            expect(embed.data.title).toBe(
+                interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 }),
+            );
+            expect(embed.data.color).toBe(EMBED_COLOR);
+            expect(embed.data.description.split("\n")).toHaveLength(2);
+            expect(embed.data.footer).toBeUndefined();
+        });
+
+        it("should show only the nearest entries and count the rest in the footer", () => {
+            const entries = Array.from({ length: 13 }, (_, i) => ({
+                date: `2000-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 28) + 1).padStart(2, "0")}`,
+                description: `Wpis ${i}`,
+            }));
+            const embed = buildAnniversaryListEmbed(entries, today);
+
+            expect(embed.data.title).toBe(
+                interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 13 }),
+            );
+            expect(embed.data.description.split("\n")).toHaveLength(10);
+            expect(embed.data.footer.text).toBe(
+                interpolate(pl.ANNIVERSARY_LIST_MORE, { n: 3 }),
+            );
+        });
+
+        it("should sort shown entries by proximity", () => {
+            const entries = [
+                { date: "2001-06-01", description: "Daleka" },
+                { date: "2001-12-17", description: "Bliska" },
+            ];
+            const embed = buildAnniversaryListEmbed(entries, today);
+            const lines = embed.data.description.split("\n");
+            expect(lines[0]).toContain("Bliska");
+            expect(lines[1]).toContain("Daleka");
         });
     });
 

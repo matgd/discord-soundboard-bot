@@ -3,18 +3,14 @@ const { SlashCommandBuilder, MessageFlags } = require("discord.js");
 const anniversaryListCommand = require("../../../commands/utility/anniversary-list");
 const {
     listAnniversaries,
-    sortAnniversariesByProximity,
-    buildAnniversaryListLines,
+    buildAnniversaryListEmbed,
 } = require("../../../utils/anniversaries");
 const { getDatePartsInTimeZone } = require("../../../utils/scheduler");
-const { en, pl, interpolate } = require("../../../localization/strings");
+const { en, pl } = require("../../../localization/strings");
 
 jest.mock("../../../utils/anniversaries", () => ({
     listAnniversaries: jest.fn(),
-    sortAnniversariesByProximity: jest.fn((entries) => [...entries]),
-    buildAnniversaryListLines: jest.fn((entries) =>
-        entries.map((entry) => `LINE:${entry.description}`),
-    ),
+    buildAnniversaryListEmbed: jest.fn().mockReturnValue("FAKE_LIST_EMBED"),
 }));
 
 jest.mock("../../../utils/scheduler", () => ({
@@ -30,6 +26,7 @@ const EPHEMERAL_FLAGS = [
 describe("anniversary-list command", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        buildAnniversaryListEmbed.mockReturnValue("FAKE_LIST_EMBED");
     });
 
     it("should have the correct command structure", () => {
@@ -59,7 +56,7 @@ describe("anniversary-list command", () => {
         });
     });
 
-    it("should list sorted anniversaries", async () => {
+    it("should reply with the sorted list embed", async () => {
         const entries = [
             { date: "2001-09-11", description: "A", emoji: "🎂" },
             { date: "2010-05-17", description: "B", emoji: "🎉" },
@@ -76,16 +73,12 @@ describe("anniversary-list command", () => {
             expect.any(Date),
             "Europe/Warsaw",
         );
-        expect(sortAnniversariesByProximity).toHaveBeenCalledWith(
-            entries,
-            "2026-12-16",
-        );
-        expect(buildAnniversaryListLines).toHaveBeenCalledWith(
+        expect(buildAnniversaryListEmbed).toHaveBeenCalledWith(
             entries,
             "2026-12-16",
         );
         expect(interaction.reply).toHaveBeenCalledWith({
-            content: `${interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: 2 })}\nLINE:A\nLINE:B`,
+            embeds: ["FAKE_LIST_EMBED"],
             flags: EPHEMERAL_FLAGS,
         });
     });

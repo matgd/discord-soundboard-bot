@@ -10,6 +10,11 @@ const ANNIVERSARIES_PATH = path.join(
 const EMBED_COLOR = 0xf1c40f;
 const DEFAULT_EMOJI = "🎉";
 const PLANNED_EMOJI = "📅";
+const MAX_LIST_ENTRIES = 10;
+const LIST_DESCRIPTION_BUDGET = 4000;
+const LINE_OVERHEAD = 60;
+const MIN_TITLE_LENGTH = 20;
+const MAX_TITLE_LENGTH = 100;
 
 /**
  * Ensures the anniversaries file exists, creating it if needed.
@@ -259,40 +264,90 @@ function formatDateWithDots(dateStr) {
 /**
  * Truncates a title to a maximum length, appending an ellipsis when cut.
  * @param {string} title
- * @param {number} [maxLength=30]
+ * @param {number} maxLength
  * @returns {string}
  */
-function truncateTitle(title, maxLength = 30) {
+function truncateTitle(title, maxLength) {
     return title.length > maxLength
         ? `${title.slice(0, maxLength - 1)}…`
         : title;
 }
 
 /**
- * Formats entries as compact list lines:
- * "Za N dni **X.** (DD.MM.YYYY) — TYTUŁ" (title truncated to 30 chars).
- * The bolded ordinal is the anniversary number at its next occurrence;
+ * Computes the dynamic title length limit for a list of entries, so that
+ * all lines together stay within the embed description budget.
+ * @param {number} entryCount
+ * @returns {number}
+ */
+function computeDynamicTitleLimit(entryCount) {
+    if (entryCount <= 1) {
+        return MAX_TITLE_LENGTH;
+    }
+    const perLine =
+        Math.floor(LIST_DESCRIPTION_BUDGET / entryCount) - LINE_OVERHEAD;
+    return Math.max(MIN_TITLE_LENGTH, Math.min(MAX_TITLE_LENGTH, perLine));
+}
+
+/**
+ * Formats entries as list lines:
+ * "🎂 **TYTUŁ** · 25. rocznica · 16.12.2001 · **za 4 dni**".
+ * Titles are truncated to a dynamic limit based on the number of entries.
+ * The ordinal is the anniversary number at its next occurrence;
  * same-year entries (not yet a full year old) omit the ordinal.
- * @param {{ date: string, description: string }[]} entries
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
  * @param {string} dayStr "YYYY-MM-DD" (today)
  * @returns {string[]}
  */
 function buildAnniversaryListLines(entries, dayStr) {
+    const titleLimit = computeDynamicTitleLimit(entries.length);
     return entries.map((entry) => {
         const days = daysUntilNextOccurrence(entry.date, dayStr);
-        const when =
+        const when = (
             days === 0
                 ? pl.ANNIVERSARY_WHEN_TODAY
                 : days === 1
                   ? pl.ANNIVERSARY_WHEN_IN_ONE_DAY
-                  : interpolate(pl.ANNIVERSARY_WHEN_IN_DAYS, { n: days });
+                  : interpolate(pl.ANNIVERSARY_WHEN_IN_DAYS, { n: days })
+        ).toLowerCase();
         const years =
             nextOccurrenceYear(entry.date, dayStr) -
             Number(entry.date.slice(0, 4));
-        const ordinal = years > 0 ? ` **${years}.**` : "";
-        const title = truncateTitle(entry.description);
-        return `${when}${ordinal} (${formatDateWithDots(entry.date)}) — ${title}`;
+        const segments = [
+            `**${truncateTitle(entry.description, titleLimit)}**`,
+            ...(years > 0
+                ? [interpolate(pl.ANNIVERSARY_YEARS_SHORT, { n: years })]
+                : []),
+            formatDateWithDots(entry.date),
+            `**${when}**`,
+        ];
+        const emoji = entry.emoji ?? DEFAULT_EMOJI;
+        return `${emoji} ${segments.join(" · ")}`;
     });
+}
+
+/**
+ * Builds the list embed: the nearest entries (capped at MAX_LIST_ENTRIES),
+ * sorted by proximity, with a footer counting the remaining ones.
+ * @param {{ date: string, description: string, emoji?: string }[]} entries
+ * @param {string} dayStr "YYYY-MM-DD" (today)
+ * @returns {import('discord.js').EmbedBuilder}
+ */
+function buildAnniversaryListEmbed(entries, dayStr) {
+    const sorted = sortAnniversariesByProximity(entries, dayStr);
+    const shown = sorted.slice(0, MAX_LIST_ENTRIES);
+    const hidden = sorted.length - shown.length;
+    const lines = buildAnniversaryListLines(shown, dayStr);
+    const embed = new EmbedBuilder()
+        .setTitle(interpolate(pl.ANNIVERSARY_LIST_TITLE, { n: entries.length }))
+        .setDescription(lines.join("\n"))
+        .setColor(EMBED_COLOR)
+        .setTimestamp();
+    if (hidden > 0) {
+        embed.setFooter({
+            text: interpolate(pl.ANNIVERSARY_LIST_MORE, { n: hidden }),
+        });
+    }
+    return embed;
 }
 
 /**
@@ -429,6 +484,8 @@ module.exports = {
     daysUntilNextOccurrence,
     sortAnniversariesByProximity,
     buildAnniversaryListLines,
+    computeDynamicTitleLimit,
+    buildAnniversaryListEmbed,
     buildAnniversaryEntryLine,
     buildAnniversaryDescription,
     buildAnniversaryEmbed,
